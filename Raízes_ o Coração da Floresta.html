@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raízes: o Coração da Floresta</title>
+<style>
+:root{--bg:#0e1a12;--panel:rgba(26,34,20,.9);--ink:#eef3d8;--moss:#8fcf5a;--amber:#ffc857;--bad:#e5604d;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a140e}}
+:root[data-theme="dark"]{--bg:#0a140e}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Verdana,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.hud{position:fixed;pointer-events:none}
+#bars{left:10px;top:calc(10px + env(safe-area-inset-top,0px));width:180px}
+.bar{height:12px;background:#0007;border:2px solid #0009;margin-bottom:5px}.bar i{display:block;height:100%}
+#vida i{background:var(--bad)}#fome i{background:var(--amber)}
+#top{top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);text-align:center;max-width:52vw;background:var(--panel);padding:6px 14px;border-left:4px solid var(--moss)}
+#cnt{right:10px;top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);padding:6px 10px;text-align:right}
+#cnt b{display:inline-block;width:14px;height:14px;transform:rotate(45deg);margin:0 5px;border:2px solid #fff4;opacity:.35}#cnt b.on{opacity:1;box-shadow:0 0 8px currentColor}
+#hot{bottom:calc(38px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:4px}
+.sl{width:46px;height:46px;background:var(--panel);border:2px solid #0009;position:relative;display:flex;align-items:center;justify-content:center}
+.sl.on{border-color:var(--amber)}.sl i{width:20px;height:20px;border:2px solid #0008}.sl b{position:absolute;right:3px;bottom:1px;font-size:12px}.sl u{position:absolute;left:3px;top:0;font-size:10px;text-decoration:none;opacity:.7}
+#tools{bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-size:12px;opacity:.85;white-space:nowrap}
+#msg{top:96px;left:50%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;opacity:0;transition:opacity .3s;text-align:center;max-width:80vw}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#07110acc;z-index:5}
+.card{background:var(--panel);border:2px solid var(--moss);padding:22px 28px;max-width:560px;max-height:92vh;overflow:auto}
+h1{font:italic 700 28px Georgia,serif;margin:0 0 8px;color:var(--moss)}p{margin:6px 0}
+.g{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:13px;margin:10px 0}.g span:nth-child(odd){color:var(--amber)}
+button{font:inherit;color:var(--ink);background:#33441f;border:2px solid var(--moss);padding:8px 16px;cursor:pointer;text-align:left}
+button:hover:not(:disabled){background:#46602b}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid var(--amber)}
+#craft{position:fixed;right:10px;top:70px;width:250px;background:var(--panel);border:2px solid var(--amber);padding:10px;display:none;z-index:4}
+#rec{display:grid;gap:6px}#rec button{display:block;width:100%}#rec small{display:block;font-size:11px;opacity:.9}.lack{color:#ff9a86}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="hud" id="bars"><div class="bar" id="vida"><i></i></div><div class="bar" id="fome"><i></i></div><div id="clk" style="font-size:12px"></div></div>
+<div class="hud" id="top"></div>
+<div class="hud" id="cnt"></div>
+<div class="hud" id="hot"></div><div class="hud" id="tools"></div><div class="hud" id="msg"></div>
+<div id="craft"><strong>Criação</strong> (E fecha)<div id="rec" style="margin-top:8px"></div></div>
+<div class="ov" id="start" style="display:flex"><div class="card">
+<h1>Raízes: o Coração da Floresta</h1>
+<p>Você é Iara, guardiã da floresta. A Árvore-Mãe adoeceu e uma névoa escura se espalha à noite. Encontre as 3 Sementes de Luz e leve-as até o tronco, no acampamento.</p>
+<p>De dia, colete e construa. De noite, acenda tochas: as sombras fogem da luz.</p>
+<div class="g"><span>A / D / Espaço</span><span>Andar e pular</span><span>W / S</span><span>Subir e descer escadas</span><span>Clique esquerdo</span><span>Quebrar bloco ou atacar</span><span>Clique direito</span><span>Colocar bloco</span><span>1 a 8</span><span>Escolher item</span><span>E · F · P</span><span>Criação · Comer · Pausa</span></div>
+<button id="go">Começar a jornada</button></div></div>
+<div class="ov" id="pause"><div class="card"><h1>Pausado</h1><p>Aperte P para continuar.</p></div></div>
+<div class="ov" id="end"><div class="card"><h1>A floresta floresceu!</h1><p>As três Sementes de Luz devolveram a vida à Árvore-Mãe. A névoa se foi, e Iara pode enfim descansar sob a copa renovada.</p><button onclick="location.reload()">Jogar de novo</button></div></div>
+<script>
+const W=200,H=60,$=id=>document.getElementById(id),cv=$('c'),cx=cv.getContext('2d'),lc=document.createElement('canvas'),lx=lc.getContext('2d');
+let vw,vh,ts;
+function rs(){cv.width=lc.width=vw=innerWidth;cv.height=lc.height=vh=innerHeight;ts=Math.round(Math.max(22,Math.min(40,Math.min(vh/17,vw/26))))}
+addEventListener('resize',rs);rs();
+const rn=i=>{const x=Math.sin(i*127.1)*43758.5453;return x-Math.floor(x)};
+function mk(f){const c=document.createElement('canvas');c.width=c.height=16;f(c.getContext('2d'));return c}
+function R(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(x,y,w||1,h||1)}
+function sp(g,cols,s,n,y0,y1){y0=y0||0;y1=y1||16;for(let i=0;i<(n||40);i++)R(g,cols[i%cols.length],Math.floor(rn(i+s)*16),y0+Math.floor(rn(i*3+s+9)*(y1-y0)))}
+const TX={};
+TX[2]=mk(g=>{R(g,'#7a5230',0,0,16,16);sp(g,['#5e3d22','#8d6339','#6a4527'],2)});
+TX[1]=mk(g=>{g.drawImage(TX[2],0,0);R(g,'#4f9d3c',0,0,16,4);for(let x=0;x<16;x++)if(rn(x+50)>.5)R(g,'#4f9d3c',x,4);sp(g,['#6fc04e','#3d7f2e'],7,14,0,4)});
+TX[3]=mk(g=>{R(g,'#8a8f94',0,0,16,16);sp(g,['#6f747a','#a2a7ac'],4)});
+TX[4]=mk(g=>{R(g,'#3b3f4a',0,0,16,16);sp(g,['#2b2e38','#565b69'],5,50)});
+TX[5]=mk(g=>{g.drawImage(TX[3],0,0);[[3,3],[9,6],[5,11],[11,12]].forEach(p=>R(g,'#1b1b1f',p[0],p[1],3,3))});
+TX[6]=mk(g=>{R(g,'#6b4423',0,0,16,16);for(let x=1;x<16;x+=4)R(g,'#54351a',x,0,1,16);sp(g,['#80542c'],8,16)});
+const lv=(a,b,c,s)=>mk(g=>{R(g,a,0,0,16,16);sp(g,[b,c],s,70)});
+TX[7]=lv('#2f7d32','#3f9a3f','#236326',9);
+TX[8]=mk(g=>{R(g,'#3a86c8',0,0,16,16);sp(g,['#7cc0f0','#2c6fae'],6,18)});
+TX[9]=mk(g=>{R(g,'#c28a4b',0,0,16,16);for(let y=0;y<16;y+=4)R(g,'#9d6b34',0,y,16,1);R(g,'#9d6b34',7,0,1,16)});
+TX[10]=mk(g=>{R(g,'#8b5a2b',7,6,2,9);R(g,'#ffb020',6,2,4,4);R(g,'#ffe070',7,3,2,2)});
+TX[11]=mk(g=>{R(g,'#b07a3f',3,0,2,16);R(g,'#b07a3f',11,0,2,16);for(let y=2;y<16;y+=4)R(g,'#b07a3f',3,y,10,2)});
+TX[12]=mk(g=>{R(g,'#2f7d32',2,6,12,10);R(g,'#3f9a3f',4,3,8,5);sp(g,['#1f5c24'],3,12,3,16);[[4,8],[9,6],[11,11],[6,12]].forEach(p=>R(g,'#e5604d',p[0],p[1],2,2))});
+TX[13]=mk(g=>{R(g,'#5d3b1f',0,0,16,16);for(let x=2;x<16;x+=5)R(g,'#46290f',x,0,1,16);sp(g,['#7a5230'],11,20)});
+const MS=lv('#6b6a3a','#7d7a42','#58562e',12),MH=mk(g=>{g.drawImage(lv('#46b04a','#62c95a','#2f8a3a',13),0,0);[[2,3],[9,2],[12,9],[5,11],[13,14]].forEach(p=>R(g,'#ffb6d5',p[0],p[1],2,2))});
+function spr(rows,pal){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const g=c.getContext('2d');rows.forEach((r,y)=>[...r].forEach((ch,x)=>{if(pal[ch])R(g,pal[ch],x,y)}));return c}
+const SP=spr(["..hhhh..",".hhhhhh.",".hhsssh.",".hhsese.","..hsss..","..gggg..",".sggggs.",".sggggs.","..gbbg..","..gggg..","..pp.pp.","..pp.pp.","..bb.bb.","..bb.bb."],{h:'#5a3a22',s:'#e8b48a',e:'#222',g:'#3f9a4a',b:'#8a5a2b',p:'#4a6a8a'});
+const SH=spr(["..pppp..",".pppppp.","pprpprpp","pppppppp","pppppppp","pp.pp.pp","p..pp..p"],{p:'#2a1a40',r:'#ff4040'});
+const SOL=new Set([1,2,3,4,5,6,7,9,13]),HD={1:.3,2:.3,3:.8,4:1.6,5:.8,6:.6,7:.15,9:.35,10:.05,11:.1,12:.2},NEED={3:1,5:1,4:2};
+const DROP={1:'dirt',2:'dirt',3:'stone',4:'stone',5:'coal',6:'wood',9:'plank',10:'torch',11:'ladder',12:'fruit'};
+const PC={1:'#4f9d3c',2:'#7a5230',3:'#8a8f94',4:'#3b3f4a',5:'#222',6:'#6b4423',7:'#2f7d32',9:'#c28a4b',10:'#ffb020',11:'#b07a3f',12:'#3a8a3a'};
+const PLACE={plank:9,dirt:2,stone:3,torch:10,ladder:11,wood:6};
+const IT=[['plank','Tábua','#c28a4b'],['dirt','Terra','#7a5230'],['stone','Pedra','#8a8f94'],['torch','Tocha','#ffb020'],['ladder','Escada','#b07a3f'],['wood','Madeira','#6b4423'],['coal','Carvão','#222'],['fruit','Fruta','#e5604d']];
+const NM={plank:'tábuas',wood:'madeira',stone:'pedra',coal:'carvão'};
+const RC=[{n:'Tábuas ×4',c:{wood:1},o:{plank:4}},{n:'Picareta de madeira',c:{plank:5},t:'wp'},{n:'Picareta de pedra',c:{stone:3,plank:2},t:'sp'},{n:'Espada de madeira',c:{plank:4},t:'sw'},{n:'Tochas ×4',c:{coal:1,plank:1},o:{torch:4}},{n:'Escadas ×3',c:{plank:2},o:{ladder:3}}];
+/* ---------- mundo ---------- */
+const wd=new Uint8Array(W*H),sf=new Int16Array(W);
+const gt=(x,y)=>x<0||x>=W||y>=H?4:y<0?0:wd[y*W+x];
+const st=(x,y,v)=>{if(x>=0&&x<W&&y>=0&&y<H)wd[y*W+x]=v};
+let seeds,shadows=[],owls=[],parts=[];
+const zone=x=>(x>=34&&x<=66)||(x>=84&&x<=116)||(x>=148&&x<=162)||(x>=170&&x<=190);
+function gen(){
+ const sd=Math.random()*100;
+ for(let x=0;x<W;x++){let s=Math.round(20+Math.sin(x*.07+sd)*2+Math.sin(x*.19+sd));if(zone(x))s=20;sf[x]=s;
+  for(let y=s;y<H;y++)st(x,y,y==s?1:y<s+4?2:y>=54?4:Math.random()<.06?5:3)}
+ for(let x=38;x<=62;x++){const il=x>=48&&x<=52;for(let y=20;y<24;y++)st(x,y,il?(y==20?1:2):8);sf[x]=il?20:24;st(x,24,2)}
+ for(let k=0;k<24;k++){let x=10+Math.random()*180,y=28+Math.random()*22,a=Math.random()*6;for(let i=0;i<70;i++){a+=Math.random()*1.2-.6;x+=Math.cos(a);y+=Math.sin(a)*.8;y=Math.max(27,Math.min(52,y));for(let dx=0;dx<2;dx++)for(let dy=0;dy<2;dy++){const t=gt(Math.floor(x)+dx,Math.floor(y)+dy);if(t==3||t==5)st(Math.floor(x)+dx,Math.floor(y)+dy,0)}}}
+ for(let x=151;x<=159;x++)for(let y=46;y<=54;y++)st(x,y,4);
+ for(let x=153;x<=157;x++)for(let y=49;y<=51;y++)st(x,y,0);
+ for(let y=20;y<=45;y++){st(154,y,0);st(155,y,0)}
+ for(let y=6;y<20;y++){st(179,y,6);st(180,y,6)}
+ for(let y=3;y<=5;y++)for(let x=174;x<=185;x++)if(!(y==3&&(x<176||x>183)))st(x,y,7);
+ for(let y=11;y<20;y++){st(104,y,13);st(105,y,13)}
+ for(let y=5;y<=10;y++)for(let x=98;x<=111;x++)if(!((y==5||y==10)&&(x<101||x>108)))st(x,y,14);
+ st(94,19,10);st(102,19,10);
+ let x=6;while(x<194){x+=7+Math.floor(Math.random()*7);if(zone(x))continue;
+  if(Math.random()<.6){const h=4+(Math.random()*2|0),s=sf[x];for(let i=1;i<=h;i++)st(x,s-i,6);for(let ly=s-h-2;ly<=s-h;ly++)for(let dx=-2;dx<=2;dx++){if(ly==s-h-2&&Math.abs(dx)>1)continue;if(gt(x+dx,ly)==0)st(x+dx,ly,7)}}}
+ x=4;while(x<196){x+=6+Math.floor(Math.random()*6);const s=sf[x];if(x>=36&&x<=64||x==154||x==155||x==179||x==180||x==104||x==105)continue;if(gt(x,s)==1&&gt(x,s-1)==0)st(x,s-1,12)}
+ st(91,19,12);st(110,19,12);
+ seeds=[{n:'Orvalho',x:50.5,y:19.5,c:'#5ee0ff',got:0,dl:0},{n:'Pedra',x:155.5,y:51.5,c:'#ffd45e',got:0,dl:0},{n:'Copa',x:180.5,y:2.5,c:'#b6ff6a',got:0,dl:0}];
+}
+gen();
+/* ---------- estado ---------- */
+const P={x:97.5,y:18.3,w:.7,h:1.7,vx:0,vy:0,g:0,dir:1,hp:100,hu:100,inv:{plank:0,dirt:0,stone:0,torch:0,ladder:0,wood:0,coal:0,fruit:0},tools:{wp:0,sp:0,sw:0},kt:0,kx:0,ac:0};
+let state='start',sel=0,clock=20,n=0,sT=2,oT=2,mine={x:-1,y:-1,p:0},flash=0,bloom=0,deliv=0,craftOpen=false,mt=0,wt=0,pt=0,winT=0,ff=[];
+for(let i=0;i<36;i++)ff.push({x:Math.random(),y:Math.random(),p:Math.random()*6});
+const K={},M={x:0,y:0,d:0,r:0,tx:0,ty:0,pl:0};
+let AC;function snd(f,d,ty,v,e){try{AC=AC||new AudioContext();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=ty||'square';o.frequency.setValueAtTime(f,t);if(e)o.frequency.exponentialRampToValueAtTime(Math.max(30,e),t+d);g.gain.setValueAtTime(v||.04,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+d)}catch(_){}}
+function msg(t){const m=$('msg');m.textContent=t;m.style.opacity=1;mt=3}
+function refresh(){$('hot').innerHTML=IT.map((it,i)=>`<div class="sl${i==sel?' on':''}" title="${it[1]}"><i style="background:${it[2]}"></i><b>${P.inv[it[0]]}</b><u>${i+1}</u></div>`).join('');
+ const T=[];if(P.tools.wp)T.push('Picareta de madeira');if(P.tools.sp)T.push('Picareta de pedra');if(P.tools.sw)T.push('Espada');$('tools').textContent=T.length?T.join(' · '):'Sem ferramentas';if(craftOpen)buildCraft()}
+function buildCraft(){$('rec').innerHTML=RC.map((r,i)=>{const own=r.t&&P.tools[r.t],ok=!own&&Object.entries(r.c).every(([k,v])=>P.inv[k]>=v);
+ const need=Object.entries(r.c).map(([k,v])=>`<span class="${P.inv[k]>=v?'':'lack'}">${v} ${NM[k]}${P.inv[k]<v?' (faltam '+(v-P.inv[k])+')':''}</span>`).join(' + ');
+ return `<button data-i="${i}" ${ok?'':'disabled'}><strong>${r.n}</strong><small>${own?'Você já tem':need}</small></button>`}).join('')}
+$('rec').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=RC[+b.dataset.i];for(const k in r.c)P.inv[k]-=r.c[k];if(r.t)P.tools[r.t]=1;else for(const k in r.o)P.inv[k]+=r.o[k];snd(660,.15,'triangle',.06,990);refresh()});
+function setCraft(v){craftOpen=v;$('craft').style.display=v?'block':'none';if(v)buildCraft()}
+function eat(){if(P.inv.fruit>0&&P.hu<100){P.inv.fruit--;P.hu=Math.min(100,P.hu+25);snd(400,.12,'sine',.06,700);refresh()}}
+function hurt(d){P.hp-=d;flash=.3;if(P.hp<=0)die()}
+function die(){for(const k in P.inv)P.inv[k]=Math.floor(P.inv[k]/2);P.hp=100;P.hu=Math.max(P.hu,50);P.x=97.5;P.y=18.3;P.vx=P.vy=0;shadows.length=owls.length=0;msg('Você desmaiou e acordou no acampamento. Perdeu metade dos itens.');snd(120,.5,'sawtooth',.08,40);refresh()}
+function boom(x,y,c,k,v){for(let i=0;i<k;i++)parts.push({x,y,vx:(Math.random()-.5)*(v||5),vy:-Math.random()*(v||5),l:.6+Math.random()*.4,c})}
+/* ---------- física ---------- */
+function coll(e){const x1=Math.floor(e.x+e.w-1e-4),y1=Math.floor(e.y+e.h-1e-4);for(let x=Math.floor(e.x);x<=x1;x++)for(let y=Math.floor(e.y);y<=y1;y++)if(SOL.has(gt(x,y)))return 1;return 0}
+function move(e,dt){e.bx=0;e.x+=e.vx*dt;if(coll(e)){e.bx=1;e.x=e.vx>0?Math.floor(e.x+e.w-1e-4)-e.w-1e-3:Math.floor(e.x)+1+1e-3;e.vx=0}
+ e.y+=e.vy*dt;e.g=0;if(coll(e)){if(e.vy>0){e.g=1;e.y=Math.floor(e.y+e.h-1e-4)-e.h-1e-3}else e.y=Math.floor(e.y)+1+1e-3;e.vy=0}}
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+let camX=0,camY=0;
+function cam(){camX=cl(P.x-vw/ts/2,0,Math.max(0,W-vw/ts));camY=cl(P.y-vh/ts/2,0,Math.max(0,H-vh/ts));M.tx=Math.floor(camX+M.x/ts);M.ty=Math.floor(camY+M.y/ts);M.wx=camX+M.x/ts;M.wy=camY+M.y/ts}
+function nightF(t){return t<170?0:t<190?(t-170)/20:t<290?1:(300-t)/10}
+function ground(x){let y=0;while(y<H&&!SOL.has(gt(x,y)))y++;return y}
+function torchNear(e,r){let b=null,bd=r;for(let x=Math.floor(e.x-r);x<=e.x+r;x++)for(let y=Math.floor(e.y-r);y<=e.y+r;y++)if(gt(x,y)==10){const d=Math.hypot(x+.5-e.x,y+.5-e.y);if(d<bd){bd=d;b=x}}return b}
+function objective(){if(state=='win')return 'A floresta floresceu!';const c=seeds.filter(s=>s.got&&!s.dl).length;
+ if(c)return 'Leve a semente à Árvore-Mãe, no acampamento';if(!P.tools.wp)return 'Quebre árvores, faça tábuas e uma picareta de madeira (E)';
+ const s=seeds.find(s=>!s.got);return s.n=='Orvalho'?'Construa uma ponte de tábuas até a ilha do lago, a oeste':s.n=='Pedra'?'Desça à caverna a leste: picareta de pedra e tochas abrem a rocha dura':'Suba a árvore gigante, a leste, com escadas. Cuidado com as corujas'}
+function update(dt){
+ clock+=dt;if(state=='win')clock=60;const t=clock%300;n=nightF(t);cam();
+ const ax=(K.KeyD?1:0)-(K.KeyA?1:0),mx=Math.floor(P.x+P.w/2);
+ const lad=gt(mx,Math.floor(P.y+P.h*.5))==11||gt(mx,Math.floor(P.y+P.h*.8))==11,wat=gt(mx,Math.floor(P.y+P.h*.5))==8;
+ if(ax)P.dir=ax;P.vx=ax*(wat?3:6);if(P.kt>0){P.kt-=dt;P.vx=P.kx}
+ if(lad)P.vy=K.KeyW?-5:K.KeyS?5:0;else{P.vy=Math.min(20,P.vy+(wat?10:38)*dt);if(wat){P.vy=Math.min(P.vy,4);if(K.Space)P.vy=-4.5}else if(K.Space&&P.g){P.vy=-12.5;snd(300,.1,'square',.03,500)}}
+ if(wat)hurt(8*dt);
+ move(P,dt);P.x=cl(P.x,0,W-P.w);
+ /* minerar, atacar, colocar */
+ P.ac-=dt;pt-=dt;const reach=Math.hypot(M.wx-(P.x+P.w/2),M.wy-(P.y+P.h/2))<=5;let hit=0;
+ if(M.d){for(const e of shadows.concat(owls)){if(Math.abs(M.wx-e.x-e.w/2)<e.w/2+.5&&Math.abs(M.wy-e.y-e.h/2)<e.h/2+.5&&Math.hypot(e.x-P.x,e.y-P.y)<2.6){hit=1;if(P.ac<=0){P.ac=.45;e.hp-=P.tools.sw?20:8;e.x+=Math.sign(e.x-P.x)*.8;snd(200,.08,'sawtooth',.05,100);boom(e.x+.4,e.y+.4,'#6a3fa0',5)}}}}
+ const id=gt(M.tx,M.ty);
+ if(M.d&&!hit&&reach&&HD[id]){const need=NEED[id]||0,have=P.tools.sp?2:P.tools.wp?1:0;
+  if(have<need){if(wt<=0){msg(need==2?'Rocha dura: precisa de picareta de pedra':'Precisa de uma picareta de madeira (E)');wt=2}mine.p=0}
+  else{if(mine.x!=M.tx||mine.y!=M.ty)mine={x:M.tx,y:M.ty,p:0};mine.p+=dt*(have==2?2:have==1?1.3:1)/HD[id];
+   if(mine.p>=1){const d=DROP[id];if(d){P.inv[d]+=id==12?2:1}else if(id==7&&Math.random()<.1)P.inv.fruit++;st(M.tx,M.ty,0);boom(M.tx+.5,M.ty+.5,PC[id],7);snd(id>=3&&id<=5?110:170,.08,'square',.05);mine.p=0;refresh()}}}
+ else if(!M.d||!reach)mine.p=0;
+ wt-=dt;
+ if(M.r&&pt<=0&&reach){const it=IT[sel][0];if(it=='fruit')eat();else if(PLACE[it]&&P.inv[it]>0&&(id==0||id==8)){const b={x:M.tx,y:M.ty,w:1,h:1};
+  const ov=PLACE[it]!=10&&PLACE[it]!=11&&P.x<b.x+1&&P.x+P.w>b.x&&P.y<b.y+1&&P.y+P.h>b.y;if(!ov){st(M.tx,M.ty,PLACE[it]);P.inv[it]--;snd(240,.07,'triangle',.05);refresh()}}pt=.15}
+ /* fome e vida */
+ P.hu=Math.max(0,P.hu-.5*dt);if(P.hu==0)hurt(2*dt);else if(P.hu>50&&P.hp<100)P.hp=Math.min(100,P.hp+1.5*dt);
+ flash=Math.max(0,flash-dt);
+ /* sombras */
+ sT-=dt;if(state=='play'&&n>.6&&sT<=0&&shadows.length<4&&P.y<sf[Math.floor(P.x)]+1){sT=3+Math.random()*3;const x=Math.floor(P.x+(Math.random()<.5?-1:1)*(10+Math.random()*5));if(x>1&&x<W-2){const e={x,y:ground(x)-1,w:.8,h:.9,vx:0,vy:0,hp:30,cd:0};if(!coll(e))shadows.push(e)}}
+ for(let i=shadows.length-1;i>=0;i--){const s=shadows[i];let dir=Math.sign(P.x-s.x);const tn=torchNear(s,4.5);if(tn!=null)dir=Math.sign(s.x-tn-.5)||1;else if(Math.abs(P.x-s.x)>20)dir=0;
+  s.vx=dir*2.6;s.vy=Math.min(20,s.vy+38*dt);move(s,dt);if(s.bx&&s.g)s.vy=-11;s.cd-=dt;
+  if(s.cd<=0&&Math.abs(s.x-P.x)<.8&&Math.abs(s.y-P.y)<1.2){hurt(8);s.cd=1;P.kt=.15;P.kx=Math.sign(P.x-s.x)*7;P.vy=-5;snd(150,.15,'sawtooth',.06,80)}
+  if(s.hp<=0||n<.3||Math.abs(s.x-P.x)>40||s.y>H){boom(s.x+.4,s.y+.4,'#3a2060',8);shadows.splice(i,1)}}
+ /* corujas */
+ oT-=dt;if(state=='play'&&P.y<15&&P.x>162&&owls.length<3&&oT<=0){oT=4;owls.push({x:P.x+(Math.random()<.5?-12:12),y:P.y-3,w:.9,h:.7,hp:25,cd:0,ph:Math.random()*6})}
+ for(let i=owls.length-1;i>=0;i--){const o=owls[i],dx=P.x-o.x,dy=P.y+.4-o.y+Math.sin(clock*3+o.ph)*1.2,d=Math.hypot(dx,dy)||1;o.x+=dx/d*3.2*dt;o.y+=dy/d*3.2*dt;o.cd-=dt;
+  if(o.cd<=0&&Math.abs(o.x-P.x)<.9&&Math.abs(o.y-P.y)<1.1){hurt(10);o.cd=1.2;P.kt=.15;P.kx=Math.sign(P.x-o.x)*7;snd(180,.15,'sawtooth',.06,90)}
+  if(o.hp<=0||d>35||P.x<150){if(o.hp<=0)boom(o.x,o.y,'#3a2f4a',8);owls.splice(i,1)}}
+ /* sementes e entrega */
+ for(const s of seeds)if(!s.got&&Math.hypot(s.x-P.x-P.w/2,s.y-P.y-P.h/2)<1){s.got=1;msg('Você pegou a Semente do '+s.n+'!');snd(520,.4,'triangle',.07,1040)}
+ if(Math.abs(P.x-105)<6)for(const s of seeds)if(s.got&&!s.dl){s.dl=1;deliv++;msg('A Árvore-Mãe absorveu a Semente do '+s.n+' ('+deliv+'/3)');snd(440+deliv*110,.5,'sine',.07,880+deliv*110)}
+ if(deliv==3&&state=='play'){state='win';shadows.length=owls.length=0;winT=0;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>snd(f,.5,'triangle',.07),i*180))}
+ if(state=='win'){winT+=dt;bloom=Math.min(1,bloom+dt/3);if(Math.random()<.5)parts.push({x:camX+Math.random()*vw/ts,y:camY-1,vx:Math.random()-.5,vy:1+Math.random()*2,l:4,c:'#ffb6d5',f:1});if(winT>4&&$('end').style.display!='flex'){$('end').style.display='flex'}}
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;if(!p.f)p.vy+=14*dt;p.l-=dt;if(p.l<=0)parts.splice(i,1)}
+ mt-=dt;if(mt<=0)$('msg').style.opacity=0;
+ $('vida').firstChild.style.width=P.hp+'%';$('fome').firstChild.style.width=P.hu+'%';$('clk').textContent=(n>.5?'☾ Noite':'☀ Dia')+' · vida e fome';
+ $('top').textContent=objective();
+ $('cnt').innerHTML='Sementes '+seeds.map(s=>`<b class="${s.got?'on':''}" style="background:${s.c};color:${s.c}"></b>`).join('')+`<br><small>${seeds.filter(s=>s.got).length}/3 coletadas · ${deliv}/3 entregues</small>`;
+}
+/* ---------- desenho ---------- */
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+function draw(){
+ cam();const vx=vw/ts,vy=vh/ts,X=x=>Math.round((x-camX)*ts),Y=y=>Math.round((y-camY)*ts);
+ const top=mix([110,190,240],[8,12,36],n),bot=mix([200,238,210],[28,34,70],n),gr=cx.createLinearGradient(0,0,0,vh);
+ gr.addColorStop(0,`rgb(${top})`);gr.addColorStop(1,`rgb(${bot})`);cx.globalCompositeOperation='source-over';cx.fillStyle=gr;cx.fillRect(0,0,vw,vh);
+ if(n>.2){cx.fillStyle=`rgba(255,255,230,${n*.8})`;for(let i=0;i<50;i++)cx.fillRect(rn(i)*vw,rn(i+99)*vh*.5,2,2)}
+ cx.imageSmoothingEnabled=false;
+ const x0=Math.floor(camX),y0=Math.floor(camY),x1=Math.ceil(camX+vx),y1=Math.ceil(camY+vy),torches=[],hl=Math.max(deliv/3,bloom);
+ for(let y=y0-7;y<=y1+7;y++)for(let x=x0-7;x<=x1+7;x++){const id=gt(x,y);if(id==10)torches.push({x,y});
+  if(x<x0||x>x1||y<y0||y>y1)continue;const dx=X(x),dy=Y(y),dw=X(x+1)-dx,dh=Y(y+1)-dy;
+  if(id==0||id==8||id==10||id==11||id==12||id==14){if(y>sf[x]&&id!=8&&id!=14){cx.fillStyle='#2a1d17';cx.fillRect(dx,dy,dw,dh)}}
+  if(id==14){cx.drawImage(MS,0,0,16,16,dx,dy,dw,dh);cx.globalAlpha=hl;cx.drawImage(MH,0,0,16,16,dx,dy,dw,dh);cx.globalAlpha=1}
+  else if(id==8){cx.globalAlpha=.8;cx.drawImage(TX[8],0,0,16,16,dx,dy,dw,dh);cx.globalAlpha=1}
+  else if(id){cx.drawImage(TX[id],0,0,16,16,dx,dy,dw,dh)}}
+ if(mine.p>0){cx.fillStyle=`rgba(0,0,0,${mine.p*.6})`;cx.fillRect(X(mine.x),Y(mine.y),ts,ts)}
+ for(const s of seeds)if(!s.got){const r=ts*.22*(1+.15*Math.sin(clock*4)),x=X(s.x),y=Y(s.y+Math.sin(clock*2)*.1);cx.fillStyle=s.c;cx.save();cx.translate(x,y);cx.rotate(Math.PI/4);cx.fillRect(-r,-r,2*r,2*r);cx.fillStyle='#fff8';cx.fillRect(-r/2,-r/2,r,r);cx.restore()}
+ for(const s of shadows){cx.globalAlpha=.92;cx.drawImage(SH,X(s.x)-ts*.05,Y(s.y),ts*.9,ts*.9);cx.globalAlpha=1}
+ for(const o of owls){const u=ts/10,x=X(o.x),y=Y(o.y),f=Math.sin(clock*14)>0?-2:1;cx.fillStyle='#3a2f4a';cx.fillRect(x+2*u,y+u,6*u,5*u);cx.fillRect(x-u,y+(2+f)*u,3*u,2*u);cx.fillRect(x+8*u,y+(2+f)*u,3*u,2*u);cx.fillStyle='#ffd23a';cx.fillRect(x+3*u,y+2*u,u*1.5,u*1.5);cx.fillRect(x+6*u,y+2*u,u*1.5,u*1.5)}
+ if(!(flash>0&&Math.floor(flash*20)%2)){cx.save();const pw=ts*P.h*8/14,px=X(P.x+P.w/2),py=Y(P.y);cx.translate(px,py);cx.scale(P.dir,1);cx.drawImage(SP,-pw/2,0,pw,ts*P.h);cx.restore()}
+ for(const p of parts){cx.fillStyle=p.c;cx.fillRect(X(p.x),Y(p.y),p.f?5:4,p.f?5:4)}
+ /* luz */
+ lx.globalCompositeOperation='source-over';lx.clearRect(0,0,vw,vh);lx.fillStyle=`rgba(6,10,28,${n*.62})`;lx.fillRect(0,0,vw,vh);
+ lx.fillStyle='rgba(2,3,8,.93)';for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(y>sf[x]+1)lx.fillRect(X(x),Y(y),X(x+1)-X(x),Y(y+1)-Y(y));
+ lx.globalCompositeOperation='destination-out';
+ const lg=(wx,wy,r,c,ctx)=>{const x=(wx-camX)*ts,y=(wy-camY)*ts,Rr=r*ts,g=ctx.createRadialGradient(x,y,Rr*.1,x,y,Rr);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);ctx.fillStyle=g;ctx.fillRect(x-Rr,y-Rr,2*Rr,2*Rr)};
+ lg(P.x+P.w/2,P.y+.8,2.8,['rgba(0,0,0,1)','rgba(0,0,0,0)'],lx);
+ for(const s of seeds)if(!s.got)lg(s.x,s.y,3,['rgba(0,0,0,1)','rgba(0,0,0,0)'],lx);
+ for(const t of torches)lg(t.x+.5,t.y+.5,6+Math.sin(clock*9+t.x)*.25,['rgba(0,0,0,1)','rgba(0,0,0,0)'],lx);
+ cx.drawImage(lc,0,0);cx.globalCompositeOperation='lighter';for(const t of torches)lg(t.x+.5,t.y+.5,4,['rgba(255,150,40,.22)','rgba(255,150,40,0)'],cx);cx.globalCompositeOperation='source-over';
+ if(n>.3&&P.y<28){for(const f of ff){const x=(f.x*vw+Math.sin(clock+f.p)*30+vw)%vw,y=f.y*vh*.7+vh*.2+Math.cos(clock*.8+f.p)*20;cx.fillStyle=`rgba(255,240,120,${(.5+.5*Math.sin(clock*3+f.p))*n})`;cx.fillRect(x,y,3,3);cx.fillStyle=`rgba(255,240,120,${.15*n})`;cx.fillRect(x-3,y-3,9,9)}}
+ if(state!='start'){const tx=M.tx,ty=M.ty,ok=Math.hypot(M.wx-P.x-P.w/2,M.wy-P.y-P.h/2)<=5;cx.strokeStyle=ok?'#fff':'#e5604d';cx.lineWidth=2;cx.strokeRect(X(tx)+1,Y(ty)+1,ts-2,ts-2)}
+ if(flash>0){cx.fillStyle=`rgba(229,96,77,${flash})`;cx.fillRect(0,0,vw,vh)}
+}
+let last=0;function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(state=='play'||state=='win')update(dt);draw();requestAnimationFrame(loop)}
+/* ---------- entrada ---------- */
+addEventListener('keydown',e=>{if(state=='start')return;K[e.code]=1;if(['Space','KeyW','KeyS'].includes(e.code))e.preventDefault();
+ if(e.code=='KeyP'&&state!='win'){state=state=='play'?'pause':'play';$('pause').style.display=state=='pause'?'flex':'none'}
+ if(state!='play'&&state!='win')return;
+ if(e.code=='KeyE')setCraft(!craftOpen);if(e.code=='Escape')setCraft(false);if(e.code=='KeyF')eat();
+ if(/^Digit[1-8]$/.test(e.code)){sel=+e.code.slice(5)-1;refresh()}});
+addEventListener('keyup',e=>K[e.code]=0);
+addEventListener('mousemove',e=>{M.x=e.clientX;M.y=e.clientY});
+addEventListener('mousedown',e=>{if(e.target.closest('#craft,.ov'))return;M.x=e.clientX;M.y=e.clientY;if(e.button==0)M.d=1;if(e.button==2)M.r=1});
+addEventListener('mouseup',e=>{if(e.button==0)M.d=0;if(e.button==2)M.r=0});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('blur',()=>{for(const k in K)K[k]=0;M.d=M.r=0});
+$('go').onclick=()=>{$('start').style.display='none';state='play';snd(330,.2,'triangle',.05,660);refresh();msg('De dia colete; de noite, proteja-se com tochas.')};
+refresh();requestAnimationFrame(loop);
+</script></body></html>
